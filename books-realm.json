@@ -52,6 +52,36 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "book-web",
+      "name": "Book Register",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "${WEB_ORIGIN}/"
+      ],
+      "webOrigins": [
+        "${WEB_ORIGIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "book-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -70,6 +100,44 @@
       "realmRoles": [
         "editor"
       ]
+    },
+    {
+      "username": "reader",
+      "email": "reader@example.invalid",
+      "emailVerified": true,
+      "firstName": "Library",
+      "lastName": "Reader",
+      "enabled": true,
+      "realmRoles": [
+        "reader"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${READER_PASSWORD}"
+        }
+      ]
+    },
+    {
+      "username": "editor",
+      "email": "editor@example.invalid",
+      "emailVerified": true,
+      "firstName": "Library",
+      "lastName": "Editor",
+      "enabled": true,
+      "realmRoles": [
+        "editor"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${EDITOR_PASSWORD}"
+        }
+      ]
     }
-  ]
+  ],
+  "bruteForceProtected": true,
+  "displayName": "Book Register"
 }

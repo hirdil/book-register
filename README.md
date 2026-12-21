@@ -1,24 +1,25 @@
 # Book register
 
-A Quarkus REST service on Java 25 LTS. Browse the catalog in React or use Swagger UI to explore the API. Keycloak issues short-lived service account tokens and MongoDB stores books by ISBN-13.
+A Quarkus REST service on Java 25 LTS. Browse the catalog in React or use Swagger UI to explore the API. Keycloak issues short-lived user and service account tokens and MongoDB stores books by ISBN-13.
 
 ## Start locally
 
-Install Docker with Compose v2 and OpenSSL. Run `./setup.sh` from this directory. It creates private random client secrets in .env once and starts all services. Allow time for the initial build and realm import. Follow startup with `docker compose logs -f api`.
+Install Docker with Compose v2 and OpenSSL. Run `./setup.sh` from this directory. It creates private random passwords and client secrets in .env once and starts all services. Allow time for the initial build and realm import. Follow startup with `docker compose logs -f api`.
 
 ### React web app
 
-Open [Book Register](http://localhost:3000/) after startup. Search by title, author or ISBN, sort, toggle list and grid views, or bookmark books on this device. Covers come from Open Library by ISBN, with a title fallback. The web server uses the Keycloak reader service account for catalog reads. Anyone who can reach the web server can browse the catalog. Keep it on loopback or behind authenticated access.
+Open [Book Register](http://localhost:3000/) using the exact hostname shown. Keycloak redirects back to this origin. Sign in with one of the local accounts created by setup. Find the corresponding password in the untracked `.env` file.
 
-To add a book, click **Add book**. Select a cover to edit or delete a record. Generate a temporary editor token from the project directory on the same machine as Keycloak.
+| Username | Password variable | Permissions |
+| --- | --- | --- |
+| reader | READER_PASSWORD | Browse, search and bookmark |
+| editor | EDITOR_PASSWORD | Reader access plus create, edit and delete |
 
-```sh
-python3 -c 'from smoke import token; print(token("editor"))'
-```
+Use the top-right account menu to sign out. Bookmarks stay in this browser under the signed-in account. Cover images come from Open Library by ISBN.
 
-Paste the token into the form. It stays in page memory until refresh or sign-out. Generate another when it expires. Never paste the client secret. The web container receives only the reader secret.
+The React client uses Keycloak authorization code flow with PKCE S256 and keeps tokens in memory. The web server proxies the login routes and passes bearer tokens to Quarkus. Quarkus validates issuer, audience and realm roles. No client secrets are needed by the web container. Service accounts remain available for API clients.
 
-For frontend development with the Docker API running, use Node 24 in `web/`, run `npm ci && npm run build`, then `PORT=3300 API=http://localhost:8080 node --env-file=../.env server.js`. Visit http://localhost:3300/.
+To upgrade an old checkout run `./setup.sh` again. It adds any missing passwords and recreates the development Keycloak container when its configuration changes. For frontend development run `docker compose stop web`, then in `web/` use Node 24 and run `npm ci && npm run build` followed by `API=http://localhost:8080 node server.js`. Keep the same localhost URL. For a private HTTPS reverse proxy set WEB_ORIGIN in .env to the exact HTTPS origin without a trailing slash before setup.
 
 ### REST API
 
@@ -50,9 +51,11 @@ PUT replaces the entire record and keeps its ISBN. Duplicate ISBNs return 409. R
 
 On first initialization MongoDB inserts 500 distinct checksum-verified ISBNs selected from [Goodbooks-10k](https://github.com/zygmuntz/goodbooks-10k) by Zygmunt Zając, using title, authors and original publication year from books.csv. The catalog volume survives `docker compose down`. Restart with `./setup.sh`. Seeding runs only on an empty data volume.
 
-This setup is for local development. Only the API and Keycloak publish loopback ports. MongoDB relies on network isolation. Keycloak runs in development mode and imports the realm on container creation. Keep .env private. For production enable TLS, database authentication, persistent Keycloak storage, managed secrets and restrict API documentation.
+This setup is for local development. The web app, API and Keycloak publish loopback ports. MongoDB relies on network isolation. Keycloak runs in development mode and imports the realm on container creation. Keep .env private. For production enable TLS, database authentication, persistent Keycloak storage, managed secrets and restrict API documentation.
 
 ## Tests
 
 Run `mvn test` with Maven 3.9 and JDK 25. The JUnit suite uses Quarkus test identities and a Mockito mock of the MongoDB Panache repository. Dev Services and OIDC are disabled in the test profile. No database, Docker daemon or Keycloak server is required. The separate smoke test uses real services and checks persistence and token validation.
 If port 8080 is busy, run `API_PORT=18080 ./setup.sh` and `API_PORT=18080 python3 smoke.py`. Use the same port for Swagger UI and curl.
+
+Run `python3 web_auth_test.py` against the local stack with Python Playwright and its Chromium browser installed to check login, role-specific controls and logout.

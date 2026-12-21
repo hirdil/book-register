@@ -4,7 +4,6 @@ services:
     environment:
       API: http://api:8080
       KEYCLOAK: http://keycloak:8080
-      READER_SECRET: ${READER_SECRET:?Run setup.sh}
     ports: ["127.0.0.1:3000:3000"]
     depends_on: [api, keycloak]
   mongo:
@@ -18,8 +17,11 @@ services:
       retries: 30
   keycloak:
     image: quay.io/keycloak/keycloak:26.4.7
-    command: ["start-dev", "--import-realm", "--hostname=http://localhost:8180"]
+    command: ["start-dev", "--import-realm", "--hostname=${WEB_ORIGIN:-http://localhost:3000}"]
     environment:
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      READER_PASSWORD: ${READER_PASSWORD:?Run setup.sh}
+      EDITOR_PASSWORD: ${EDITOR_PASSWORD:?Run setup.sh}
       READER_SECRET: ${READER_SECRET:?Run setup.sh}
       EDITOR_SECRET: ${EDITOR_SECRET:?Run setup.sh}
     volumes:
@@ -27,6 +29,8 @@ services:
     ports: ["127.0.0.1:8180:8080"]
   api:
     build: .
+    environment:
+      QUARKUS_OIDC_TOKEN_ISSUER: ${WEB_ORIGIN:-http://localhost:3000}/realms/books
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
     depends_on:
       mongo:

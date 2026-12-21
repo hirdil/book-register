@@ -1,3 +1,28 @@
+import Keycloak from "keycloak-js";
+const auth = new Keycloak({
+  url: location.origin,
+  realm: "books",
+  clientId: "book-web",
+});
+const redirectUri = location.origin + "/";
+async function api(url, options = {}) {
+  try {
+    await auth.updateToken(30);
+  } catch {
+    location.replace(redirectUri);
+    throw Error("Session expired");
+  }
+  const response = await fetch(url, {
+    ...options,
+    headers: { ...options.headers, Authorization: "Bearer " + auth.token },
+  });
+  if (response.status === 401) {
+    auth.clearToken();
+    location.replace(redirectUri);
+    throw Error("Session expired");
+  }
+  return response;
+}
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -71,10 +96,13 @@ function Modal({ close, children }) {
   );
 }
 function App() {
+  const editor = auth.hasRealmRole("editor");
+  const bookmarks = "saved:" + auth.subject;
+
   const [books, setBooks] = useState([]),
     [status, setStatus] = useState("Loading books…"),
     [saved, setSaved] = useState(() =>
-      JSON.parse(localStorage.getItem("saved") || "[]"),
+      JSON.parse(localStorage.getItem(bookmarks) || "[]"),
     );
   const [only, showSaved] = useState(false),
     [query, search] = useState(""),
@@ -83,7 +111,6 @@ function App() {
     [page, setPage] = useState(0);
   const [mode, open] = useState(""),
     [book, select] = useState(blank),
-    [token, authorize] = useState(""),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
   async function load() {
@@ -92,9 +119,7 @@ function App() {
       let all = [],
         total;
       do {
-        const r = await fetch("/api/books?limit=100&offset=" + all.length, {
-          headers: { "X-Catalog": "read" },
-        });
+        const r = await api("/api/books?limit=100&offset=" + all.length);
         if (!r.ok) throw Error();
         const data = await r.json();
         total = data.total;
@@ -115,7 +140,7 @@ function App() {
       ? saved.filter((x) => x !== id)
       : [...saved, id];
     setSaved(next);
-    localStorage.setItem("saved", JSON.stringify(next));
+    localStorage.setItem(bookmarks, JSON.stringify(next));
   }
   const matching = books
     .filter(
@@ -141,12 +166,6 @@ function App() {
   async function submit(e) {
     e.preventDefault();
     const form = new FormData(e.target);
-    const key =
-      token ||
-      form
-        .get("token")
-        ?.trim()
-        .replace(/^Bearer /i, "");
     const method =
       mode === "delete" ? "DELETE" : mode === "add" ? "POST" : "PUT";
     const value =
@@ -170,20 +189,18 @@ function App() {
     wait(true);
     warn("");
     try {
-      const r = await fetch(
+      const r = await api(
         "/api/books" + (method === "POST" ? "" : "/" + book.isbn),
         {
           method,
           headers: {
-            Authorization: "Bearer " + key,
             "Content-Type": "application/json",
           },
           body: method === "DELETE" ? undefined : JSON.stringify(value),
         },
       );
       if ([401, 403].includes(r.status)) {
-        authorize("");
-        throw Error("Enter a valid Keycloak editor token.");
+        throw Error("Editor permission required.");
       }
       if (!r.ok)
         throw Error(
@@ -193,7 +210,7 @@ function App() {
             400: "Check the book details.",
           }[r.status] || "Could not save your changes.",
         );
-      authorize(key);
+
       if (method === "DELETE" && saved.includes(book.isbn)) save(book.isbn);
       if (method === "POST") {
         nav(false);
@@ -230,8 +247,8 @@ function App() {
             ))}
           </nav>
           <button className="account" onClick={() => change("account")}>
-            <b>{token ? "E" : "R"}</b>
-            <span>{token ? "Editor" : "Reader"}</span>
+            <b>{editor ? "E" : "R"}</b>
+            <span>{editor ? "Editor" : "Reader"}</span>
             <ChevronDown size={16} />
           </button>
         </div>
@@ -244,10 +261,12 @@ function App() {
               {matching.length} {matching.length === 1 ? "book" : "books"}
             </small>
           </h1>
-          <button className="primary" onClick={() => change("add", blank)}>
-            <Plus />
-            Add book
-          </button>
+          {editor && (
+            <button className="primary" onClick={() => change("add", blank)}>
+              <Plus />
+              Add book
+            </button>
+          )}
         </div>
         <div className="tools">
           <label className="search">
@@ -361,21 +380,19 @@ function App() {
         <Modal close={() => open("")}>
           {mode === "account" ? (
             <>
-              <h2>{token ? "Editor session" : "Reader access"}</h2>
+              <h2>{auth.tokenParsed.preferred_username}</h2>
               <p>
-                Browse the library and save books on this device. Adding,
-                editing and deleting require a Keycloak editor token.
+                {editor
+                  ? "Editor · Manage books and browse the catalog"
+                  : "Reader · Browse and save books"}
               </p>
-              {token && (
-                <button
-                  onClick={() => {
-                    authorize("");
-                    open("");
-                  }}
-                >
-                  End editor session
-                </button>
-              )}
+              <button
+                className="primary"
+                style={{ marginBottom: 20 }}
+                onClick={() => auth.logout({ redirectUri })}
+              >
+                Sign out
+              </button>
               <a href="/q/swagger-ui/" target="_blank">
                 API documentation
               </a>
@@ -390,16 +407,18 @@ function App() {
               <p>
                 {book.year} · ISBN {book.isbn}
               </p>
-              <div className="actions">
-                <button onClick={() => change("delete")}>
-                  <Trash2 />
-                  Delete
-                </button>
-                <button className="primary" onClick={() => change("edit")}>
-                  <Pencil />
-                  Edit book
-                </button>
-              </div>
+              {editor && (
+                <div className="actions">
+                  <button onClick={() => change("delete")}>
+                    <Trash2 />
+                    Delete
+                  </button>
+                  <button className="primary" onClick={() => change("edit")}>
+                    <Pencil />
+                    Edit book
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             <form onSubmit={submit}>
@@ -439,18 +458,6 @@ function App() {
                   </label>
                 ))
               )}
-              {!token && (
-                <label>
-                  Keycloak editor token
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    name="token"
-                    required
-                    placeholder="Paste access token"
-                  />
-                </label>
-              )}
               {error && <p role="alert">{error}</p>}
               <div className="actions">
                 <button type="button" onClick={() => open("")}>
@@ -471,4 +478,34 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+const root = createRoot(document.getElementById("root"));
+root.render(<div className="empty">Connecting to Keycloak…</div>);
+auth
+  .init({
+    onLoad: "login-required",
+    checkLoginIframe: false,
+    pkceMethod: "S256",
+    redirectUri,
+  })
+  .then((ok) => {
+    if (!ok) return;
+    if (!auth.hasRealmRole("reader") && !auth.hasRealmRole("editor")) {
+      root.render(
+        <div className="empty">
+          No library access.
+          <button onClick={() => auth.logout({ redirectUri })}>Sign out</button>
+        </div>,
+      );
+      return;
+    }
+    auth.onTokenExpired = () =>
+      auth.updateToken(30).catch(() => location.replace(redirectUri));
+    root.render(<App />);
+  })
+  .catch(() =>
+    root.render(
+      <div className="empty">
+        Sign-in unavailable. <a href="/">Try again</a>
+      </div>,
+    ),
+  );

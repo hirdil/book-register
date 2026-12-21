@@ -6,28 +6,35 @@ const {
   API = "http://127.0.0.1:18080",
   KEYCLOAK = "http://127.0.0.1:8180",
   PORT = 3000,
-  READER_SECRET,
 } = process.env;
-let reader,
-  expires = 0;
-async function readToken() {
-  if (Date.now() < expires) return reader;
-  const response = await fetch(
-    KEYCLOAK + "/realms/books/protocol/openid-connect/token",
-    {
-      method: "POST",
-      body: new URLSearchParams({
-        client_id: "reader",
-        client_secret: READER_SECRET,
-        grant_type: "client_credentials",
-      }),
+
+// Only proxy the browser login endpoints and theme assets. Never forward
+// the hosting platform's cookies or authorization header to Keycloak.
+function identity(req, res, path) {
+  const headers = {};
+  for (const name of [
+    "content-type",
+    "accept",
+    "accept-language",
+    "user-agent",
+    "origin",
+  ]) {
+    if (req.headers[name]) headers[name] = req.headers[name];
+  }
+  headers.cookie = (req.headers.cookie || "")
+    .split(/; */)
+    .filter((value) => /^(KEYCLOAK_|AUTH_SESSION_ID|KC_)/.test(value))
+    .join("; ");
+  const upstream = http.request(
+    KEYCLOAK + path,
+    { method: req.method, headers },
+    (response) => {
+      res.writeHead(response.statusCode, response.headers);
+      response.pipe(res);
     },
   );
-  if (!response.ok) throw Error("Keycloak unavailable");
-  const data = await response.json();
-  reader = "Bearer " + data.access_token;
-  expires = Date.now() + (data.expires_in - 30) * 1000;
-  return reader;
+  upstream.on("error", () => res.writeHead(502).end());
+  req.pipe(upstream);
 }
 
 http
@@ -36,6 +43,14 @@ http
     const get = req.method === "GET";
     const fail = (code) => res.writeHead(code).end();
     res.setHeader("X-Content-Type-Options", "nosniff");
+    if (
+      /^\/(resources\/|realms\/books\/(login-actions|protocol\/openid-connect)\/)/.test(
+        pathname,
+      ) &&
+      (get || req.method === "POST")
+    )
+      return identity(req, res, pathname + search);
+    res.setHeader("Cache-Control", "no-store");
     try {
       if (
         get &&
@@ -80,15 +95,6 @@ http
       const headers = { "Content-Type": "application/json" };
       if (req.headers.authorization)
         headers.Authorization = req.headers.authorization;
-      else if (
-        catalog &&
-        get &&
-        req.headers["x-catalog"] === "read" &&
-        (!req.headers["sec-fetch-site"] ||
-          req.headers["sec-fetch-site"] === "same-origin")
-      ) {
-        headers.Authorization = await readToken();
-      }
       const response = await fetch(API + pathname + search, {
         method: req.method,
         headers,
