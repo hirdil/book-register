@@ -2,6 +2,8 @@
 
 A Quarkus REST service on Java 25 LTS. Browse the catalog in React or use Swagger UI to explore the API. Keycloak issues short-lived user and service account tokens and MongoDB stores books by ISBN-13.
 
+![Book Register library in list view with 500 books and two saved titles](docs/library.png)
+
 ## Start locally
 
 Install Docker with Compose v2 and OpenSSL. Run `./setup.sh` from this directory. It creates private random passwords and client secrets in .env once and starts all services. Allow time for the initial build and realm import. Follow startup with `docker compose logs -f api`.
