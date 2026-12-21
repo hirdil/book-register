@@ -14,16 +14,26 @@
   </dependency></dependencies></dependencyManagement>
   <dependencies>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-rest-jackson</artifactId></dependency>
-    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-mongodb-client</artifactId></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-mongodb-panache</artifactId></dependency>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-oidc</artifactId></dependency>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-smallrye-openapi</artifactId></dependency>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-hibernate-validator</artifactId></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-junit</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-junit-mockito</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-test-security</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.rest-assured</groupId><artifactId>rest-assured</artifactId><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>
     <plugin>
+      <artifactId>maven-surefire-plugin</artifactId><version>3.5.4</version>
+      <configuration><systemPropertyVariables>
+        <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+      </systemPropertyVariables></configuration>
+    </plugin>
+    <plugin>
       <groupId>io.quarkus.platform</groupId><artifactId>quarkus-maven-plugin</artifactId>
       <version>${quarkus.version}</version><extensions>true</extensions>
-      <executions><execution><goals><goal>build</goal></goals></execution></executions>
+      <executions><execution><goals><goal>build</goal><goal>generate-code</goal><goal>generate-code-tests</goal></goals></execution></executions>
     </plugin>
     <plugin>
       <artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version>

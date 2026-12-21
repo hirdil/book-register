@@ -35,3 +35,8 @@ PUT replaces the entire record and keeps its ISBN. Duplicate ISBNs return 409. R
 On first initialization MongoDB inserts 500 distinct checksum-verified ISBNs selected from [Goodbooks-10k](https://github.com/zygmuntz/goodbooks-10k) by Zygmunt Zając, using title, authors and original publication year from books.csv. The catalog volume survives `docker compose down`. Restart with `./setup.sh`. Seeding runs only on an empty data volume.
 
 This setup is for local development. Only the API and Keycloak publish loopback ports. MongoDB relies on network isolation. Keycloak runs in development mode and imports the realm on container creation. Keep .env private. For production enable TLS, database authentication, persistent Keycloak storage, managed secrets and restrict API documentation.
+
+## Tests
+
+Run `mvn test` with Maven 3.9 and JDK 25. The JUnit suite uses Quarkus test identities and a Mockito mock of the MongoDB Panache repository. Dev Services and OIDC are disabled in the test profile. No database, Docker daemon or Keycloak server is required. The separate smoke test uses real services and checks persistence and token validation.
+If port 8080 is busy, run `API_PORT=18080 ./setup.sh` and `API_PORT=18080 python3 smoke.py`. Use the same port for Swagger UI and curl.

@@ -1,5 +1,6 @@
 """Run against the local Compose stack with python3 smoke.py."""
 import json
+import os
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -20,7 +21,7 @@ def request(status, bearer=None, method="GET", path="", body=None):
     if bearer:
         headers["Authorization"] = "Bearer " + bearer
     data = json.dumps(body).encode() if body else None
-    req = Request("http://localhost:8080/api/books" + path, data, headers, method=method)
+    req = Request(f"http://localhost:{os.getenv('API_PORT', '8080')}/api/books" + path, data, headers, method=method)
     try:
         response = urlopen(req, timeout=15)
     except HTTPError as error:
