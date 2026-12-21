@@ -13,7 +13,11 @@ with sync_playwright() as pw:
         page.goto(origin)
         page.fill("#username", role)
         page.fill("#password", secrets[role.upper() + "_PASSWORD"])
-        page.click("#kc-login")
+        with page.expect_request(
+            lambda req: req.method == "POST" and "/login-actions/" in req.url
+        ) as login:
+            page.click("#kc-login")
+        assert login.value.headers.get("origin") == origin
         expect(page.locator("article").first).to_be_visible(timeout=15000)
         expect(page.get_by_text("Add book", exact=True)).to_have_count(int(role == "editor"))
         page.locator(".item").first.click()

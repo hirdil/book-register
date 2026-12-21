@@ -29,6 +29,10 @@ function identity(req, res, path) {
     KEYCLOAK + path,
     { method: req.method, headers },
     (response) => {
+      // Preserve the browser's Origin on sign-in POSTs without sharing the login URL.
+      if (response.headers["content-type"]?.startsWith("text/html")) {
+        response.headers["referrer-policy"] = "strict-origin";
+      }
       res.writeHead(response.statusCode, response.headers);
       response.pipe(res);
     },

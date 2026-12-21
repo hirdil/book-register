@@ -18,8 +18,12 @@ async function api(url, options = {}) {
   });
   if (response.status === 401) {
     auth.clearToken();
-    location.replace(redirectUri);
-    throw Error("Session expired");
+    root.render(
+      <div className="empty">
+        The API could not verify your session. <a href="/">Try signing in again</a>
+      </div>,
+    );
+    throw Error("Session rejected");
   }
   return response;
 }
