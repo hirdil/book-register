@@ -1,4 +1,12 @@
 services:
+  web:
+    build: ./web
+    environment:
+      API: http://api:8080
+      KEYCLOAK: http://keycloak:8080
+      READER_SECRET: ${READER_SECRET:?Run setup.sh}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api, keycloak]
   mongo:
     image: mongo:8.0
     volumes:

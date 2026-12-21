@@ -1,0 +1,20 @@
+{
+  "name": "book-register-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src.jsx --bundle --minify --loader:.woff2=file --loader:.woff=file --outdir=dist && cp index.html dist/",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource/fraunces": "^5.3.2",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

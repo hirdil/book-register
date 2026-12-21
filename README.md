@@ -1,10 +1,26 @@
 # Book register
 
-A Quarkus REST service on Java 25 LTS. Use Swagger UI as the interactive REST client. Keycloak issues short-lived service account tokens and MongoDB stores books by ISBN-13.
+A Quarkus REST service on Java 25 LTS. Browse the catalog in React or use Swagger UI to explore the API. Keycloak issues short-lived service account tokens and MongoDB stores books by ISBN-13.
 
 ## Start locally
 
 Install Docker with Compose v2 and OpenSSL. Run `./setup.sh` from this directory. It creates private random client secrets in .env once and starts all services. Allow time for the initial build and realm import. Follow startup with `docker compose logs -f api`.
+
+### React web app
+
+Open [Book Register](http://localhost:3000/) after startup. Search by title, author or ISBN, sort, toggle list and grid views, or bookmark books on this device. Covers come from Open Library by ISBN, with a title fallback. The web server uses the Keycloak reader service account for catalog reads. Anyone who can reach the web server can browse the catalog. Keep it on loopback or behind authenticated access.
+
+To add a book, click **Add book**. Select a cover to edit or delete a record. Generate a temporary editor token from the project directory on the same machine as Keycloak.
+
+```sh
+python3 -c 'from smoke import token; print(token("editor"))'
+```
+
+Paste the token into the form. It stays in page memory until refresh or sign-out. Generate another when it expires. Never paste the client secret. The web container receives only the reader secret.
+
+For frontend development with the Docker API running, use Node 24 in `web/`, run `npm ci && npm run build`, then `PORT=3300 API=http://localhost:8080 node --env-file=../.env server.js`. Visit http://localhost:3300/.
+
+### REST API
 
 Open [Swagger UI](http://localhost:8080/q/swagger-ui/) or [OpenAPI](http://localhost:8080/q/openapi). For a token, run the following from the repository with Python 3 installed.
 
