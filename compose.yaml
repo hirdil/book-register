@@ -1,0 +1,30 @@
+services:
+  mongo:
+    image: mongo:8.0
+    volumes:
+      - catalog:/data/db
+      - ./seed.js:/docker-entrypoint-initdb.d/books.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--host", "mongo", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 30
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: ["start-dev", "--import-realm", "--hostname=http://localhost:8180"]
+    environment:
+      READER_SECRET: ${READER_SECRET:?Run setup.sh}
+      EDITOR_SECRET: ${EDITOR_SECRET:?Run setup.sh}
+    volumes:
+      - ./books-realm.json:/opt/keycloak/data/import/books-realm.json:ro
+    ports: ["127.0.0.1:8180:8080"]
+  api:
+    build: .
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    restart: on-failure
+volumes:
+  catalog:
